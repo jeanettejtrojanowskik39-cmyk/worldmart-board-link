@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self' https://raw.githubusercontent.com; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>数据中心 · 只读访问</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 5%,#0a3563,#061837 60%);font:16px/1.65 system-ui,"Microsoft YaHei",sans-serif;color:#effaff}
+main{padding:34px 30px;width:min(90vw,430px);border:1px solid #2365a0;border-radius:16px;box-shadow:0 12px 55px #021124aa;background:#092249}
+small{color:#56dcff;letter-spacing:.18em}h1{font-size:24px;line-height:1.4;margin:16px 0 10px}p{color:#c1d8f2;margin:0}button{font:inherit;color:white;background:#0963a1;border:1px solid #30bbf8;padding:7px 24px;border-radius:8px;cursor:pointer;margin-top:20px}
+</style>
+</head>
+<body>
+<main role="status" aria-live="polite"><small>数据中心 · 只读访问</small>
+<h1>正在打开大屏</h1><p>正在核对最新访问地址…</p><button hidden>重新连接</button>
+<noscript>请在浏览器中启用 JavaScript 后打开完整链接。</noscript></main>
+<script>
+"use strict";
+const heading=document.querySelector("h1"), note=document.querySelector("p"), retry=document.querySelector("button");
+const decode=v=>Uint8Array.from(atob(v.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+const fragment=location.hash.slice(1);
+retry.onclick=()=>location.reload();
+async function openBoard(){
+  if(!/^[a-zA-Z0-9_-]{43}$/.test(fragment)){
+    heading.textContent="请使用完整分享链接";
+    note.textContent="此地址缺少访问所需的链接片段，请从原消息中重新打开。";
+    return;
+  }
+  if(!window.crypto?.subtle){
+    heading.textContent="请在系统浏览器中打开";
+    note.textContent="当前浏览器不支持安全解密。请复制完整链接到最新版浏览器。";
+    return;
+  }
+  const key=await crypto.subtle.importKey("raw",decode(fragment),"AES-GCM",false,["decrypt"]);
+  for(const path of ["https://raw.githubusercontent.com/jeanettejtrojanowskik39-cmyk/worldmart-board-link/main/link.json","./link.json"]){
+    const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),4500);
+    try{
+      const res=await fetch(path+"?v="+Date.now(),{signal:controller.signal,cache:"no-store",credentials:"omit",redirect:"error"});
+      if(!res.ok)continue;
+      const {iv,data}=await res.json();
+      const raw=await crypto.subtle.decrypt({name:"AES-GCM",iv:decode(iv)},key,decode(data));
+      const dest=new TextDecoder().decode(raw);
+      if(!/^https:\/\/[a-z0-9-]+\.trycloudflare\.com\/dashboard\?view=1&tab=dashboard$/.test(dest))continue;
+      location.replace(dest);
+      return;
+    }catch{}finally{clearTimeout(timer)}
+  }
+  throw new Error("unavailable");
+}
+openBoard().catch(()=>{
+  heading.textContent="暂时无法打开大屏";
+  note.textContent="请确认使用了完整的分享链接。若电脑刚重启，请稍后重试。";
+  retry.hidden=false;
+});
+</script>
+</body>
+</html>
